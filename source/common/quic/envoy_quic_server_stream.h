@@ -28,6 +28,9 @@ public:
 
   void setRequestDecoder(Http::RequestDecoder& decoder) override {
     request_decoder_ = decoder.getRequestDecoderHandle();
+    codec_underscore_action_ = decoder.hasHeaderValidator()
+                                   ? envoy::config::core::v3::HttpProtocolOptions::ALLOW
+                                   : headers_with_underscores_action_;
     stats_gatherer_->setAccessLogHandlers(request_decoder_->get()->accessLogHandlers());
   }
 
@@ -126,6 +129,8 @@ private:
   Http::RequestDecoderHandlePtr request_decoder_;
   envoy::config::core::v3::HttpProtocolOptions::HeadersWithUnderscoresAction
       headers_with_underscores_action_;
+  envoy::config::core::v3::HttpProtocolOptions::HeadersWithUnderscoresAction
+      codec_underscore_action_{headers_with_underscores_action_};
 
   // True if a :path header has been seen before.
   bool saw_path_{false};

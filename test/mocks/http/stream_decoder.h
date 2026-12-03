@@ -41,6 +41,7 @@ public:
   // Http::RequestDecoder
   MOCK_METHOD(void, decodeHeaders_, (RequestHeaderMapSharedPtr & headers, bool end_stream));
   MOCK_METHOD(void, decodeTrailers_, (RequestTrailerMapPtr & trailers));
+  MOCK_METHOD(bool, onInvalidRequestTrailers, (absl::string_view), (override));
   MOCK_METHOD(AccessLog::InstanceSharedPtrVector, accessLogHandlers, ());
   MOCK_METHOD(RequestDecoderHandlePtr, getRequestDecoderHandle, ());
 };

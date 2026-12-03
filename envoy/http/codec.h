@@ -253,10 +253,21 @@ public:
   virtual void decodeHeaders(RequestHeaderMapSharedPtr&& headers, bool end_stream) PURE;
 
   /**
+   * @return whether this decoder has a server header validator for the request.
+   */
+  virtual bool hasHeaderValidator() const { return false; }
+
+  /**
    * Called with a decoded trailers frame. This implicitly ends the stream.
    * @param trailers supplies the decoded trailers.
    */
   virtual void decodeTrailers(RequestTrailerMapPtr&& trailers) PURE;
+
+  /**
+   * Called when a codec rejects a field in a complete request trailer block.
+   * @return true if the decoder handled the rejection, otherwise the codec handles it.
+   */
+  virtual bool onInvalidRequestTrailers(absl::string_view) { return false; }
 
   /**
    * Called if the codec needs to send a protocol error.

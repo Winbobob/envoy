@@ -186,7 +186,9 @@ private:
 
     // Http::RequestDecoder
     void decodeHeaders(RequestHeaderMapSharedPtr&& headers, bool end_stream) override;
+    bool hasHeaderValidator() const override { return header_validator_ != nullptr; }
     void decodeTrailers(RequestTrailerMapPtr&& trailers) override;
+    bool onInvalidRequestTrailers(absl::string_view details) override;
     StreamInfo::StreamInfo& streamInfo() override { return filter_manager_.streamInfo(); }
     void sendLocalReply(Code code, absl::string_view body,
                         const std::function<void(ResponseHeaderMap& headers)>& modify_headers,
@@ -435,13 +437,12 @@ private:
     // Call header validator extension to validate the request trailer map after it was
     // deserialized. If the trailer map failed validation, this method does the following:
     // 1. For H/1, it sends a 400 response and returns false.
-    // 2. For H/2, when the runtime guard
-    //    `envoy.reloadable_features.http2_h3_send_400_for_underscored_headers` is enabled
-    //    (the default), it sends a 400 response. When the guard is disabled it resets the
-    //    stream (without error response) to preserve the legacy behavior.
-    // 3. For H/3 it still resets the stream. Issue #24735 tracks harmonization with H/1.
-    // 4. If the `stream_error_on_invalid_http_message` is set to `false` (it is by default) in
-    //    the HTTP connection manager configuration, then the entire connection is closed.
+    // 2. For H/2 and H/3, it sends a 400 response when the runtime guard
+    //    `envoy.reloadable_features.http2_h3_send_400_for_invalid_trailers` is enabled.
+    //    If final response headers have already been sent, the stream is reset.
+    // 3. By default, the guard is disabled and H/2 and H/3 reset the stream.
+    //    Except for H/2 underscore rejection, the entire connection is also closed when
+    //    `stream_error_on_invalid_http_message` is false. H/1 retains this setting's behavior.
     bool validateTrailers(RequestTrailerMap& trailers);
 
     std::weak_ptr<bool> stillAlive() { return {still_alive_}; }

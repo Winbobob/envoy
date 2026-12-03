@@ -336,10 +336,22 @@ void EnvoyQuicServerStream::maybeDecodeTrailers() {
     }
     quic::QuicRstStreamErrorCode rst = quic::QUIC_STREAM_NO_ERROR;
     auto server_session = static_cast<EnvoyQuicServerSession*>(session());
+    // Keep the configured trailer policy, including DROP_HEADER. HCM can handle a field rejection.
+    codec_underscore_action_ = headers_with_underscores_action_;
     auto trailers = http2HeaderBlockToEnvoyTrailers<Http::RequestTrailerMapImpl>(
         received_trailers(), server_session->max_inbound_header_list_size(),
         filterManagerConnection()->maxIncomingHeadersCount(), *this, details_, rst);
     if (trailers == nullptr) {
+      // Field validation sets BAD_APPLICATION_PAYLOAD. Framing and limit errors stay in the codec.
+      if (rst == quic::QUIC_BAD_APPLICATION_PAYLOAD) {
+        auto decoder = request_decoder_->get();
+        if (decoder.has_value() &&
+            decoder->onInvalidRequestTrailers(
+                details_.empty() ? Http3ResponseCodeDetailValues::invalid_http_header : details_)) {
+          MarkTrailersConsumed();
+          return;
+        }
+      }
       onStreamError(close_connection_upon_invalid_header_, rst);
       return;
     }
@@ -486,9 +498,8 @@ EnvoyQuicServerStream::validateHeader(absl::string_view header_name,
   if (result != Http::HeaderUtility::HeaderValidationResult::ACCEPT) {
     return result;
   }
-  // Do request specific checks.
-  result = Http::HeaderUtility::checkHeaderNameForUnderscores(
-      header_name, headers_with_underscores_action_, stats_);
+  result = Http::HeaderUtility::checkHeaderNameForUnderscores(header_name, codec_underscore_action_,
+                                                              stats_);
   if (result != Http::HeaderUtility::HeaderValidationResult::ACCEPT) {
     details_ = Http3ResponseCodeDetailValues::invalid_underscore;
     return result;

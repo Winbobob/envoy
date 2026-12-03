@@ -1146,10 +1146,7 @@ bool streamErrorOnlyErrors(absl::string_view error_details) {
   // TODO(#28555): make these errors respect the stream_error_on_invalid_http_message
   return error_details == UhvResponseCodeDetail::get().FragmentInUrlPath ||
          error_details == UhvResponseCodeDetail::get().EscapedSlashesInPath ||
-         error_details == UhvResponseCodeDetail::get().Percent00InPath ||
-         (error_details == UhvResponseCodeDetail::get().InvalidUnderscore &&
-          Runtime::runtimeFeatureEnabled(
-              "envoy.reloadable_features.http2_h3_send_400_for_underscored_headers"));
+         error_details == UhvResponseCodeDetail::get().Percent00InPath;
 }
 } // namespace
 
@@ -1259,24 +1256,25 @@ bool ConnectionManagerImpl::ActiveStream::validateHeaders() {
       filter_manager_.streamInfo().setResponseFlag(
           StreamInfo::CoreResponseFlag::DownstreamProtocolError);
 
-      // For backward compatibility, preserve the legacy behavior of resetting the stream
-      // (instead of sending 400) for requests rejected due to headers with underscores on H/2.
-      // The new send-400 behavior is gated behind a runtime guard so it can be disabled. H/3
-      // continues to reset because the QUIC stream lifecycle does not yet cleanly support a
-      // local-reply after a header validation failure (see issue #24735).
-      const bool use_legacy_reset_for_underscores =
+      // With UHV, HCM can send a local reply after the codec decodes the headers.
+      // For HTTP/2 and HTTP/3 underscore rejections, preserve the legacy stream reset when
+      // envoy.reloadable_features.http2_h3_send_400_for_underscored_headers is disabled.
+      const bool multiplexed_underscore_rejection =
           failure_details == UhvResponseCodeDetail::get().InvalidUnderscore &&
-          (connection_manager_.codec_->protocol() == Protocol::Http3 ||
-           (connection_manager_.codec_->protocol() == Protocol::Http2 &&
-            !Runtime::runtimeFeatureEnabled(
-                "envoy.reloadable_features.http2_h3_send_400_for_underscored_headers")));
+          connection_manager_.codec_->protocol() >= Protocol::Http2;
+      const bool send_400_for_underscores =
+          multiplexed_underscore_rejection &&
+          Runtime::runtimeFeatureEnabled(
+              "envoy.reloadable_features.http2_h3_send_400_for_underscored_headers");
+      const bool use_legacy_reset_for_underscores =
+          multiplexed_underscore_rejection && !send_400_for_underscores;
       if (use_legacy_reset_for_underscores) {
         filter_manager_.streamInfo().setResponseCodeDetails(failure_details);
         resetStream();
       } else {
         sendLocalReply(response_code, "", modify_headers, grpc_status, failure_details);
         if (!response_encoder_->streamErrorOnInvalidHttpMessage() &&
-            !streamErrorOnlyErrors(failure_details)) {
+            !streamErrorOnlyErrors(failure_details) && !send_400_for_underscores) {
           connection_manager_.handleCodecError(failure_details);
         }
       }
@@ -1302,39 +1300,45 @@ bool ConnectionManagerImpl::ActiveStream::validateTrailers(RequestTrailerMap& tr
     failure_details = std::string(transformation_result.details());
   }
 
-  Code response_code = Code::BadRequest;
-  absl::optional<Grpc::Status::GrpcStatus> grpc_status;
-  if (Grpc::Common::hasGrpcContentType(*request_headers_)) {
-    grpc_status = Grpc::Status::WellKnownGrpcStatus::Internal;
-  }
-
-  filter_manager_.streamInfo().setResponseFlag(
-      StreamInfo::CoreResponseFlag::DownstreamProtocolError);
-
-  // For underscore rejections on H/2, send a 400 instead of resetting when the runtime guard
-  // is enabled (default). See issue #24735.
-  const bool send_400_for_underscores =
-      failure_details == UhvResponseCodeDetail::get().InvalidUnderscore &&
-      connection_manager_.codec_->protocol() == Protocol::Http2 &&
-      Runtime::runtimeFeatureEnabled(
-          "envoy.reloadable_features.http2_h3_send_400_for_underscored_headers");
-  if (failure_details == UhvResponseCodeDetail::get().InvalidUnderscore &&
-      connection_manager_.codec_->protocol() == Protocol::Http2 && !send_400_for_underscores) {
-    // Legacy H/2 underscore behavior: reset only (no codec error).
+  if (!onInvalidRequestTrailers(failure_details)) {
+    // In the legacy HCM path, HTTP/2 underscore rejections affect only the stream.
+    filter_manager_.streamInfo().setResponseFlag(
+        StreamInfo::CoreResponseFlag::DownstreamProtocolError);
     filter_manager_.streamInfo().setResponseCodeDetails(failure_details);
     resetStream();
-  } else {
-    if (connection_manager_.codec_->protocol() < Protocol::Http2 || send_400_for_underscores) {
-      sendLocalReply(response_code, "", nullptr, grpc_status, failure_details);
-    } else {
-      filter_manager_.streamInfo().setResponseCodeDetails(failure_details);
-      resetStream();
-    }
-    if (!response_encoder_->streamErrorOnInvalidHttpMessage() && !send_400_for_underscores) {
+    const bool stream_error_only = connection_manager_.codec_->protocol() == Protocol::Http2 &&
+                                   failure_details == UhvResponseCodeDetail::get().InvalidUnderscore;
+    if (!stream_error_only && !response_encoder_->streamErrorOnInvalidHttpMessage()) {
       connection_manager_.handleCodecError(failure_details);
     }
   }
   return false;
+}
+
+bool ConnectionManagerImpl::ActiveStream::onInvalidRequestTrailers(absl::string_view details) {
+  const bool multiplexed = connection_manager_.codec_->protocol() >= Protocol::Http2;
+  if (!header_validator_ ||
+      (multiplexed && !Runtime::runtimeFeatureEnabled(
+                          "envoy.reloadable_features.http2_h3_send_400_for_invalid_trailers"))) {
+    return false;
+  }
+
+  if (multiplexed) {
+    // The trailers end the request. Record that before a synchronous reply can end the stream.
+    maybeRecordLastByteReceived(true);
+  }
+  filter_manager_.streamInfo().setResponseFlag(
+      StreamInfo::CoreResponseFlag::DownstreamProtocolError);
+  absl::optional<Grpc::Status::GrpcStatus> grpc_status;
+  if (Grpc::Common::hasGrpcContentType(*request_headers_)) {
+    grpc_status = Grpc::Status::WellKnownGrpcStatus::Internal;
+  }
+  // The filter manager resets the stream if final response headers were already sent.
+  sendLocalReply(Code::BadRequest, "", nullptr, grpc_status, details);
+  if (!multiplexed && !response_encoder_->streamErrorOnInvalidHttpMessage()) {
+    connection_manager_.handleCodecError(details);
+  }
+  return true;
 }
 
 void ConnectionManagerImpl::ActiveStream::maybeRecordLastByteReceived(bool end_stream) {

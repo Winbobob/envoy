@@ -8,6 +8,7 @@
 #include "source/common/quic/envoy_quic_server_connection.h"
 #include "source/common/quic/envoy_quic_server_session.h"
 #include "source/common/quic/envoy_quic_server_stream.h"
+#include "source/common/runtime/runtime_features.h"
 #include "source/server/active_listener_base.h"
 
 #include "test/common/quic/test_utils.h"
@@ -18,6 +19,7 @@
 #include "test/test_common/test_time.h"
 #include "test/test_common/utility.h"
 
+#include "absl/flags/reflection.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "quiche/quic/core/crypto/null_encrypter.h"
@@ -419,6 +421,60 @@ TEST_F(EnvoyQuicServerStreamTest, DecodeHeadersBodyAndTrailers) {
       }));
   receiveTrailers(offset);
   EXPECT_CALL(stream_callbacks_, onResetStream(_, _));
+}
+
+TEST_F(EnvoyQuicServerStreamTest, InitialHeadersUseDecoderUnderscorePolicy) {
+  class RequestDecoder : public Http::MockRequestDecoder {
+  public:
+    explicit RequestDecoder(bool has_header_validator)
+        : has_header_validator_(has_header_validator) {}
+
+    bool hasHeaderValidator() const override { return has_header_validator_; }
+
+  private:
+    const bool has_header_validator_;
+  };
+
+  EXPECT_CALL(stream_callbacks_, onResetStream(_, _));
+  absl::FlagSaver runtime_flags;
+  auto id = stream_id_;
+  for (const bool enable_guard : {false, true}) {
+    Runtime::maybeSetRuntimeGuard(
+        "envoy.reloadable_features.http2_h3_send_400_for_underscored_headers", enable_guard);
+    for (const bool has_header_validator : {false, true}) {
+      SCOPED_TRACE(testing::Message() << "send_400=" << enable_guard
+                                      << ", has_header_validator=" << has_header_validator);
+      NiceMock<RequestDecoder> decoder(has_header_validator);
+      setupRequestDecoderMock(decoder);
+      id += 4;
+      auto stream = std::make_unique<EnvoyQuicServerStream>(
+          id, &quic_session_, quic::BIDIRECTIONAL, stats_, http3_options_,
+          envoy::config::core::v3::HttpProtocolOptions::REJECT_REQUEST);
+      stream->setRequestDecoder(decoder);
+      const auto expected = has_header_validator
+                                ? Http::HeaderUtility::HeaderValidationResult::ACCEPT
+                                : Http::HeaderUtility::HeaderValidationResult::REJECT;
+      EXPECT_EQ(expected, stream->validateHeader("foo_bar", "value"));
+    }
+  }
+}
+
+TEST_F(EnvoyQuicServerStreamTest, InvalidTrailerFieldAllowsDecoderToReply) {
+  size_t offset = receiveRequest(request_body_, false, request_body_.size() * 2);
+  spdy_trailers_["invalid-value"] = "abc\x7Fxyz";
+  EXPECT_CALL(stream_decoder_, decodeTrailers_(_)).Times(0);
+  EXPECT_CALL(stream_decoder_,
+              onInvalidRequestTrailers(Http3ResponseCodeDetailValues::invalid_http_header))
+      .WillOnce(Invoke([&](absl::string_view) {
+        Http::TestResponseHeaderMapImpl response{{":status", "400"}};
+        quic_stream_->encodeHeaders(response, true);
+        return true;
+      }));
+  EXPECT_CALL(stream_callbacks_, onResetStream(_, _)).Times(0);
+  receiveTrailers(offset);
+  EXPECT_TRUE(quic_stream_->FinishedReadingTrailers());
+  EXPECT_TRUE(quic_stream_->write_side_closed());
+  EXPECT_EQ(quic::QUIC_STREAM_NO_ERROR, quic_stream_->stream_error());
 }
 
 TEST_F(EnvoyQuicServerStreamTest, ResetStreamByHCM) {
