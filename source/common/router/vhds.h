@@ -51,11 +51,11 @@ public:
 
   void updateOnDemand(const std::string& with_route_config_name_prefix);
   static std::string domainNameToAlias(absl::string_view route_config_name,
-                                       absl::string_view domain) {
+                                       absl::string_view domain) { // checked
     return absl::StrCat(route_config_name, "/", domain);
   }
   static absl::string_view
-  aliasToDomainName(absl::string_view alias ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+  aliasToDomainName(absl::string_view alias ABSL_ATTRIBUTE_LIFETIME_BOUND) { // checked
     const auto pos = alias.find_last_of('/');
     return pos == absl::string_view::npos ? alias : alias.substr(pos + 1);
   }

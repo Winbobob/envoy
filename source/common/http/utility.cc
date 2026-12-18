@@ -472,7 +472,7 @@ std::string Utility::createSslRedirectPath(const RequestHeaderMap& headers) {
   return fmt::format("https://{}{}", headers.getHostValue(), headers.getPathValue());
 }
 
-Utility::QueryParamsMulti Utility::QueryParamsMulti::parseQueryString(absl::string_view url) {
+Utility::QueryParamsMulti Utility::QueryParamsMulti::parseQueryString(absl::string_view url) { // checked
   size_t start = url.find('?');
   if (start == std::string::npos) {
     return {};
@@ -495,7 +495,7 @@ Utility::QueryParamsMulti::parseAndDecodeQueryString(absl::string_view url) {
 
 Utility::QueryParamsMulti Utility::QueryParamsMulti::parseParameters(absl::string_view data,
                                                                      size_t start,
-                                                                     bool decode_params) {
+                                                                     bool decode_params) { // checked
   QueryParamsMulti params;
 
   while (start < data.size()) {
@@ -524,7 +524,7 @@ Utility::QueryParamsMulti Utility::QueryParamsMulti::parseParameters(absl::strin
 
 void Utility::QueryParamsMulti::remove(absl::string_view key) { this->data_.erase(key); }
 
-void Utility::QueryParamsMulti::add(absl::string_view key, absl::string_view value) {
+void Utility::QueryParamsMulti::add(absl::string_view key, absl::string_view value) { // checked
   auto result = this->data_.emplace(std::string(key), std::vector<std::string>{std::string(value)});
   if (!result.second) {
     result.first->second.push_back(std::string(value));
@@ -1087,7 +1087,7 @@ std::string Utility::buildOriginalUri(const Http::RequestHeaderMap& request_head
 }
 
 void Utility::extractSchemeHostPathFromUri(const absl::string_view& uri, absl::string_view& scheme,
-                                           absl::string_view& host, absl::string_view& path) {
+                                           absl::string_view& host, absl::string_view& path) { // checked
   /**
    *  URI RFC: https://www.ietf.org/rfc/rfc2396.txt
    *
@@ -1120,7 +1120,7 @@ void Utility::extractSchemeHostPathFromUri(const absl::string_view& uri, absl::s
 }
 
 void Utility::extractHostPathFromUri(const absl::string_view& uri, absl::string_view& host,
-                                     absl::string_view& path) {
+                                     absl::string_view& path) { // checked
   absl::string_view scheme;
   extractSchemeHostPathFromUri(uri, scheme, host, path);
 }
@@ -1314,7 +1314,7 @@ std::string Utility::PercentEncoding::encode(absl::string_view value, const size
   return encoded;
 }
 
-std::string Utility::PercentEncoding::decode(absl::string_view encoded) {
+std::string Utility::PercentEncoding::decode(absl::string_view encoded) {  // checked
   std::string decoded;
   decoded.reserve(encoded.size());
   for (size_t i = 0; i < encoded.size(); ++i) {

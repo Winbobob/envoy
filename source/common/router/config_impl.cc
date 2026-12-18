@@ -2189,7 +2189,7 @@ VirtualHostImpl::getRouteFromEntries(const RouteCallback& cb, const Http::Reques
 
 const VirtualHostImpl* RouteMatcher::findWildcardVirtualHost(
     absl::string_view host, const RouteMatcher::WildcardVirtualHosts& wildcard_virtual_hosts,
-    RouteMatcher::SubstringFunction substring_function) const {
+    RouteMatcher::SubstringFunction substring_function) const { // checked
   // We do a longest wildcard match against the host that's passed in
   // (e.g. "foo-bar.baz.com" should match "*-bar.baz.com" before matching "*.baz.com" for suffix
   // wildcards). This is done by scanning the length => wildcards map looking for every wildcard
@@ -2297,7 +2297,7 @@ const VirtualHostImpl* RouteMatcher::findVirtualHost(const Http::RequestHeaderMa
   return findVirtualHostInternal(host_header_value);
 }
 
-const VirtualHostImpl* RouteMatcher::findVirtualHost(absl::string_view host) const {
+const VirtualHostImpl* RouteMatcher::findVirtualHost(absl::string_view host) const { // checked
   // Fast path the case where we only have a default virtual host.
   if (hasOnlyDefaultVirtualHost()) {
     return default_virtual_host_.get();
@@ -2306,7 +2306,7 @@ const VirtualHostImpl* RouteMatcher::findVirtualHost(absl::string_view host) con
   return findVirtualHostInternal(host);
 }
 
-const VirtualHostImpl* RouteMatcher::findVirtualHostInternal(absl::string_view host) const {
+const VirtualHostImpl* RouteMatcher::findVirtualHostInternal(absl::string_view host) const { // checked
   // If 'ignore_port_in_host_matching' is set, ignore the port number in the host header(if any).
   if (ignorePortInHostMatching()) {
     if (const absl::string_view::size_type port_start = Http::HeaderUtility::getPortStart(host);

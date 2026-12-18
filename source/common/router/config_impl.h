@@ -1445,7 +1445,7 @@ private:
   const VirtualHostImpl* findWildcardVirtualHost(absl::string_view host,
                                                  const WildcardVirtualHosts& wildcard_virtual_hosts,
                                                  SubstringFunction substring_function) const;
-  bool hasOnlyDefaultVirtualHost() const {
+  bool hasOnlyDefaultVirtualHost() const { // checked
     return virtual_hosts_.empty() && wildcard_virtual_host_suffixes_.empty() &&
            wildcard_virtual_host_prefixes_.empty();
   }
@@ -1571,7 +1571,7 @@ public:
          ProtobufMessage::ValidationVisitor& validator, Init::Manager& init_manager,
          bool validate_clusters_default);
 
-  bool virtualHostExists(absl::string_view domain) const {
+  bool virtualHostExists(absl::string_view domain) const { // checked
     return route_matcher_->findVirtualHost(domain) != nullptr;
   }
 

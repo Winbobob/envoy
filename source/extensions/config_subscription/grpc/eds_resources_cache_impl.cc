@@ -13,7 +13,7 @@ void EdsResourcesCacheImpl::setResource(
   resources_map_.insert_or_assign(resource_name, ResourceData(resource));
 }
 
-void EdsResourcesCacheImpl::removeResource(absl::string_view resource_name) {
+void EdsResourcesCacheImpl::removeResource(absl::string_view resource_name) { // checked
   if (const auto& resource_it = resources_map_.find(resource_name);
       resource_it != resources_map_.end()) {
     // Invoke the callbacks, and remove all watchers.

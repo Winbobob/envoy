@@ -73,7 +73,7 @@ public:
   void setObserver(OptRef<Rds::RouteConfigUpdateObserver> observer) override {
     base_.warmer_.setObserver(observer);
   }
-  bool configWarming() const override { return base_.warmer_.warming(); }
+  bool configWarming() const override { return base_.warmer_.warming(); } // checked
   uint64_t configHash() const override { return base_.configHash(); }
   const std::optional<Rds::RouteConfigProvider::ConfigInfo>& configInfo() const override {
     return base_.configInfo();
@@ -85,14 +85,14 @@ public:
       vhds_subscription_->updateOnDemand(alias);
     }
   }
-  Rds::ConfigConstSharedPtr parsedConfiguration() const override {
+  Rds::ConfigConstSharedPtr parsedConfiguration() const override { // checked
     return base_.parsedConfiguration();
   }
   SystemTime lastUpdated() const override { return base_.lastUpdated(); }
   const std::set<std::string>& resourceIdsInLastVhdsUpdate() const override {
     return resource_ids_in_last_update_;
   }
-  bool vhdsResourceIdAnswered(const std::string& resource_id) const override {
+  bool vhdsResourceIdAnswered(const std::string& resource_id) const override { // checked
     if (configWarming()) {
       // While an update is warming, the published configuration may predate the answer for the
       // id, so return false. The caller then queues the request, and the publish of the warming

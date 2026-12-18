@@ -291,7 +291,7 @@ absl::StatusOr<VhdsSubscriptionPtr> RouteConfigUpdateReceiverImpl::createVhdsSub
 
 void RouteConfigUpdateReceiverImpl::notifyCallback(
     const ConfigImpl& config, const std::string& alias, Event::Dispatcher& thread_local_dispatcher,
-    std::weak_ptr<Http::RouteConfigUpdatedCallback> cb) {
+    std::weak_ptr<Http::RouteConfigUpdatedCallback> cb) { // checked
   const bool host_exists = config.virtualHostExists(VhdsSubscription::aliasToDomainName(alias));
   thread_local_dispatcher.post([cb, host_exists] {
     if (auto callback = cb.lock()) {

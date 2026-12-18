@@ -538,7 +538,7 @@ void EdsClusterImpl::onAssignmentTimeout() {
   info_->configUpdateStats().assignment_stale_.inc();
 }
 
-void EdsClusterImpl::onCachedResourceRemoved(absl::string_view resource_name) {
+void EdsClusterImpl::onCachedResourceRemoved(absl::string_view resource_name) { // checked
   ASSERT(resource_name == edsServiceName());
   // Disable the timer if previously started.
   if (assignment_timeout_->enabled()) {

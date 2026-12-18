@@ -143,7 +143,7 @@ void WatchMap::forgetAccept(Watch* watch) {
   }
 }
 
-void WatchMap::updateWildcardWatches(Watch* watch) {
+void WatchMap::updateWildcardWatches(Watch* watch) { // checked
   // accept() patterns are evaluated FIRST and take precedence: a watch that has declared any
   // accept() pattern is routed by those patterns (plus its concrete names) only, so it is never a
   // catch-all wildcard watch here -- even if its resource_names_ is empty or contains "*". This is
@@ -219,7 +219,7 @@ WatchMap::updateWatchInterest(Watch* watch,
 AddedRemoved
 WatchMap::updateWatchInterest(Watch* watch,
                               const absl::flat_hash_set<std::string>& resources_to_add,
-                              const absl::flat_hash_set<std::string>& resources_to_remove) {
+                              const absl::flat_hash_set<std::string>& resources_to_remove) { // checked
   absl::flat_hash_set<std::string> newly_added_to_watch;
   for (const auto& name : resources_to_add) {
     if (!resources_to_remove.contains(name) && watch->resource_names_.insert(name).second) {
@@ -561,7 +561,7 @@ void WatchMap::onConfigUpdateFailed(ConfigUpdateFailureReason reason, const Envo
 
 absl::flat_hash_set<std::string>
 WatchMap::findAdditions(const absl::flat_hash_set<std::string>& newly_added_to_watch,
-                        Watch* watch) {
+                        Watch* watch) { // checked
   absl::flat_hash_set<std::string> newly_added_to_subscription;
   for (const auto& name : newly_added_to_watch) {
     auto entry = watch_interest_.find(name);
@@ -580,7 +580,7 @@ WatchMap::findAdditions(const absl::flat_hash_set<std::string>& newly_added_to_w
 
 absl::flat_hash_set<std::string>
 WatchMap::findRemovals(const absl::flat_hash_set<std::string>& newly_removed_from_watch,
-                       Watch* watch) {
+                       Watch* watch) { // checked
   absl::flat_hash_set<std::string> newly_removed_from_subscription;
   for (const auto& name : newly_removed_from_watch) {
     auto entry = watch_interest_.find(name);
@@ -627,7 +627,7 @@ void WatchMap::cacheResource(const DecodedResource& resource, const std::string&
                                      CachedResource{std::move(copy), resource.aliases(), version});
 }
 
-void WatchMap::queueReplay(Watch* watch, const std::string& name) {
+void WatchMap::queueReplay(Watch* watch, const std::string& name) { // checked
   // A watch that has already been notified holds a state built from server responses; only a
   // watch that has never heard anything is caught up from the cache.
   if (!replay_enabled_ || watch->notified_ || !cached_resources_.contains(name) ||

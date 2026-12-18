@@ -323,7 +323,7 @@ private:
     void onLocalReply(Code code) override;
     OptRef<const Tracing::Config> tracingConfig() const override;
     const ScopeTrackedObject& scope() override;
-    OptRef<DownstreamStreamFilterCallbacks> downstreamCallbacks() override { return *this; }
+    OptRef<DownstreamStreamFilterCallbacks> downstreamCallbacks() override { return *this; } // checked
     bool isHalfCloseEnabled() override { return state_.half_close_enabled_; }
 
     // DownstreamStreamFilterCallbacks

@@ -493,7 +493,7 @@ Http1StreamEncoderOptionsOptRef ActiveStreamFilterBase::http1StreamEncoderOption
   return parent_.filter_manager_callbacks_.http1StreamEncoderOptions();
 }
 
-OptRef<DownstreamStreamFilterCallbacks> ActiveStreamFilterBase::downstreamCallbacks() {
+OptRef<DownstreamStreamFilterCallbacks> ActiveStreamFilterBase::downstreamCallbacks() { // checked
   return parent_.filter_manager_callbacks_.downstreamCallbacks();
 }
 

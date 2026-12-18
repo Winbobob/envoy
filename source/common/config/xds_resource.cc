@@ -106,7 +106,7 @@ std::string XdsResourceIdentifier::encodeUrl(const xds::core::v3::ResourceLocato
 
 namespace {
 
-absl::Status decodePath(absl::string_view path, std::string* resource_type, std::string& id) {
+absl::Status decodePath(absl::string_view path, std::string* resource_type, std::string& id) { // checked
   // This is guaranteed by Http::Utility::extractHostPathFromUrn.
   ASSERT(absl::StartsWith(path, "/"));
   const std::vector<absl::string_view> path_components = absl::StrSplit(path.substr(1), '/');
@@ -123,7 +123,7 @@ absl::Status decodePath(absl::string_view path, std::string* resource_type, std:
 }
 
 void decodeQueryParams(absl::string_view query_params,
-                       xds::core::v3::ContextParams& context_params) {
+                       xds::core::v3::ContextParams& context_params) { // checked
   auto query_params_components = Http::Utility::QueryParamsMulti::parseQueryString(query_params);
   for (const auto& it : query_params_components.data()) {
     (*context_params.mutable_params())[PercentEncoding::decode(it.first)] =
@@ -154,7 +154,7 @@ decodeFragment(absl::string_view fragment,
 } // namespace
 
 absl::StatusOr<xds::core::v3::ResourceName>
-XdsResourceIdentifier::decodeUrn(absl::string_view resource_urn) {
+XdsResourceIdentifier::decodeUrn(absl::string_view resource_urn) { // checked
   if (!hasXdsTpScheme(resource_urn)) {
     return absl::InvalidArgumentError(
         fmt::format("{} does not have an xdstp: scheme", resource_urn));
@@ -212,7 +212,7 @@ XdsResourceIdentifier::decodeUrl(absl::string_view resource_url) {
   return decoded_resource_locator;
 }
 
-bool XdsResourceIdentifier::hasXdsTpScheme(absl::string_view resource_name) {
+bool XdsResourceIdentifier::hasXdsTpScheme(absl::string_view resource_name) { // checked
   return absl::StartsWith(resource_name, "xdstp:");
 }
 
