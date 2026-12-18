@@ -173,6 +173,13 @@ XdsResourceIdentifier::decodeUrn(absl::string_view resource_urn) { // checked
   if (!status.ok()) {
     return status;
   }
+  // authority: "cp.example.com"
+  // resource_type: "envoy.config.cluster.v3.Cluster"
+  // id: "prod/my-svc"
+  // context:
+  //   params:
+  //     region: "us"
+  //     zone: "b"
   return decoded_resource_name;
 }
 

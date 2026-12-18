@@ -361,7 +361,7 @@ void NewGrpcMuxImpl::updateWatch(const std::string& type_url, Watch* watch,
       xds_config_tracker_->onResourceUnsubscribed(type_url, resource);
     }
   }
-  sub->second->sub_state_.updateSubscriptionInterest(added_removed.added_, added_removed.removed_);
+  sub->second->sub_state_.updateSubscriptionInterest(added_removed.added_, added_removed.removed_); // <<<<<
   if (sub->second->sub_state_.subscriptionUpdatePending()) {
     trySendDiscoveryRequests();
   }

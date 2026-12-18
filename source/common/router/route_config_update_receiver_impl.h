@@ -78,7 +78,7 @@ public:
   const std::optional<Rds::RouteConfigProvider::ConfigInfo>& configInfo() const override {
     return base_.configInfo();
   }
-  void updateOnDemand(const std::string& alias) override {
+  void updateOnDemand(const std::string& alias) override { // <<<<<
     if (vhds_subscription_ != nullptr) {
       // try_emplace keeps the answered state of an id that is requested again.
       requested_vhds_resource_ids_.try_emplace(alias, false);
