@@ -11,6 +11,24 @@ line in VS Code's Markdown preview (Ctrl+Shift+V). Line numbers are from 2026-12
 - [on_demand_updates_filter.rst](docs/root/configuration/http/http_filters/on_demand_updates_filter.rst): user-facing docs for the filter.
 - [on_demand.proto `OnDemandCds`](api/envoy/extensions/filters/http/on_demand/v3/on_demand.proto#L28): the `odcds` config (`source`, `resources_locator`, `timeout`).
 
+## Threading model (keep this in mind everywhere)
+
+- Main thread: control plane. All xDS server communication (subscribe, receive, ACK/NACK),
+  the cluster and listener maps, warming, health checks, admin. Its state has no locks.
+- Workers: data plane. Each has its own event loop and handles its connections end to end:
+  filter chains (like on_demand), load balancing, connection pools, proxying. They read
+  config from read-only thread-local snapshots pushed by the main thread.
+- Workers never talk to the xDS server, and never to each other. They only `post` tasks to the
+  main thread, and the main thread `post`s results back (or uses `runOnAllThreads`).
+- A worker only posts the first request for a cluster. Repeats on the same worker wait on
+  `cdm_` (per-worker dedup). The main thread dedups across workers with
+  `pending_cluster_creations_`, then answers all workers.
+- Per-request state (the filter, its callbacks) lives on one worker. Callbacks are posted back
+  to that worker's loop, so they never run in parallel with `decodeHeaders()`. Flags like
+  `decode_headers_active_` guard against re-entry, not threads.
+- The VHDS path uses the same pattern (`mainThreadDispatcher().post` in
+  `route_config_update_receiver_impl.cc`, then `thread_local_dispatcher.post` back).
+
 ## 1. Filter: where the request pauses and resumes
 
 File: [on_demand_update.cc](source/extensions/filters/http/on_demand/on_demand_update.cc)

@@ -183,7 +183,7 @@ public:
     notifier_.notifyMissingCluster(resource_name);
   }
 
-  bool isKnownMissing(absl::string_view resource_name) const {
+  bool isKnownMissing(absl::string_view resource_name) const { // checked
     const auto it = subscriptions_.find(resource_name);
     if (it == subscriptions_.end()) {
       return false;

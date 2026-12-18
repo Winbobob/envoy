@@ -516,7 +516,7 @@ protected:
 
     ClusterDiscoveryCallbackHandlePtr
     requestOnDemandClusterDiscovery(absl::string_view name, ClusterDiscoveryCallbackPtr callback,
-                                    std::chrono::milliseconds timeout) override {
+                                    std::chrono::milliseconds timeout) override { // checked
       return parent_.requestOnDemandClusterDiscovery(config_source_key_, std::string(name),
                                                      std::move(callback), timeout);
     }

@@ -2754,7 +2754,7 @@ void ConnectionManagerImpl::ActiveStream::refreshRouteCluster() {
   }
 }
 
-void ConnectionManagerImpl::ActiveStream::recreateClusterInfo() {
+void ConnectionManagerImpl::ActiveStream::recreateClusterInfo() { // checked
   if (!hasCachedRoute()) {
     return;
   }

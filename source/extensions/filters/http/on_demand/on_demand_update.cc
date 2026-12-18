@@ -21,7 +21,7 @@ namespace {
 
 class RdsDecodeHeadersBehavior : public DecodeHeadersBehavior {
 public:
-  void decodeHeaders(OnDemandRouteUpdate& filter) override { filter.handleMissingRoute(); }
+  void decodeHeaders(OnDemandRouteUpdate& filter) override { filter.handleMissingRoute(); } // checked
 };
 
 class RdsCdsDecodeHeadersBehavior : public DecodeHeadersBehavior {
@@ -29,7 +29,7 @@ public:
   RdsCdsDecodeHeadersBehavior(Upstream::OdCdsApiHandlePtr odcds, std::chrono::milliseconds timeout)
       : odcds_(std::move(odcds)), timeout_(timeout) {}
 
-  void decodeHeaders(OnDemandRouteUpdate& filter) override {
+  void decodeHeaders(OnDemandRouteUpdate& filter) override { // checked
     auto route = filter.handleMissingRoute();
     if (!route.has_value()) {
       return;
@@ -57,7 +57,7 @@ namespace {
 
 absl::StatusOr<DecodeHeadersBehaviorPtr> createDecodeHeadersBehavior(
     OptRef<const envoy::extensions::filters::http::on_demand::v3::OnDemandCds> odcds_config,
-    Upstream::ClusterManager& cm, ProtobufMessage::ValidationVisitor& validation_visitor) {
+    Upstream::ClusterManager& cm, ProtobufMessage::ValidationVisitor& validation_visitor) { // <<<<<
   if (!odcds_config.has_value()) {
     return DecodeHeadersBehavior::rds();
   }
@@ -171,12 +171,17 @@ OnDemandRouteUpdate::OnDemandRouteUpdate(OnDemandFilterConfigSharedPtr config)
   }
 }
 
-OptRef<const Router::Route> OnDemandRouteUpdate::handleMissingRoute() {
+// Returns the matched route. Otherwise requests it on demand (VHDS/SRDS) and returns empty. The
+// stream then waits for onRouteConfigUpdateCompletion(), unless nothing could be requested.
+OptRef<const Router::Route> OnDemandRouteUpdate::handleMissingRoute() { // checked
   if (auto route = callbacks_->route(); route) {
     filter_iteration_state_ = Http::FilterHeadersStatus::Continue;
     return *route;
   }
-  // decodeHeaders() is interrupted.
+  // The callback may run synchronously inside requestRouteConfigUpdate(); it must not resume the
+  // stream then.
+  // - decode_headers_active_ == true: running synchronously, inside requestRouteConfigUpdate().
+  // - false: running asynchronously, in a later event loop task.
   decode_headers_active_ = true;
   route_update_completed_sync_ = false;
   const MonotonicTime start = now();
@@ -185,7 +190,7 @@ OptRef<const Router::Route> OnDemandRouteUpdate::handleMissingRoute() {
           [this](bool route_exists) -> void { onRouteConfigUpdateCompletion(route_exists); }));
   filter_iteration_state_ = Http::FilterHeadersStatus::StopIteration;
   callbacks_->downstreamCallbacks()->requestRouteConfigUpdate(route_config_updated_callback_);
-  // decodeHeaders() is completed.
+  // Any later callback is asynchronous and resumes the stream.
   decode_headers_active_ = false;
   // A callback that already ran means there was nothing to discover.
   if (!route_update_completed_sync_) {
@@ -208,7 +213,7 @@ Http::FilterHeadersStatus OnDemandRouteUpdate::decodeHeaders(Http::RequestHeader
 // Passed route pointer here is not null.
 void OnDemandRouteUpdate::handleOnDemandCds(const Router::Route& route,
                                             Upstream::OdCdsApiHandle& odcds,
-                                            std::chrono::milliseconds timeout) {
+                                            std::chrono::milliseconds timeout) { // checked
   if (callbacks_->clusterInfo().has_value()) {
     // Cluster already exists, so nothing to do here.
     filter_iteration_state_ = Http::FilterHeadersStatus::Continue;
@@ -359,7 +364,7 @@ void OnDemandRouteUpdate::onRouteConfigUpdateCompletion(bool route_exists) {
 }
 
 void OnDemandRouteUpdate::onClusterDiscoveryCompletion(
-    Upstream::ClusterDiscoveryStatus cluster_status) {
+    Upstream::ClusterDiscoveryStatus cluster_status) { // checked
   filter_iteration_state_ = Http::FilterHeadersStatus::Continue;
   cluster_discovery_handle_.reset();
   finishClusterDiscovery(cluster_status);
@@ -442,7 +447,7 @@ void OnDemandRouteUpdate::recordVirtualHost() {
 }
 
 void OnDemandRouteUpdate::startClusterDiscovery(MonotonicTime start,
-                                                absl::string_view cluster_name) {
+                                                absl::string_view cluster_name) { // checked
   cluster_discovery_in_flight_ = true;
   cluster_discovery_start_ = start;
   auto& state = discoveryState();
@@ -454,7 +459,7 @@ void OnDemandRouteUpdate::startClusterDiscovery(MonotonicTime start,
   }
 }
 
-void OnDemandRouteUpdate::finishClusterDiscovery(Upstream::ClusterDiscoveryStatus cluster_status) {
+void OnDemandRouteUpdate::finishClusterDiscovery(Upstream::ClusterDiscoveryStatus cluster_status) { // checked
   if (!cluster_discovery_in_flight_) {
     return;
   }

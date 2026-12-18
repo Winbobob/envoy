@@ -1822,7 +1822,7 @@ ClusterManagerImpl::allocateOdCdsApi(OdCdsCreationFunction creation_function,
 ClusterDiscoveryCallbackHandlePtr
 ClusterManagerImpl::requestOnDemandClusterDiscovery(uint64_t config_source_key, std::string name,
                                                     ClusterDiscoveryCallbackPtr callback,
-                                                    std::chrono::milliseconds timeout) {
+                                                    std::chrono::milliseconds timeout) { // checked
   ThreadLocalClusterManagerImpl& cluster_manager = *tls_;
 
   auto [handle, discovery_in_progress, invoker] =
@@ -1867,6 +1867,8 @@ ClusterManagerImpl::requestOnDemandClusterDiscovery(uint64_t config_source_key, 
       return;
     }
 
+    // Cross-worker dedup, main thread only. Per-worker dedup is discovery_in_progress above, from
+    // the worker's own cdm_.
     if (pending_cluster_creations_.contains(name)) {
       ENVOY_LOG(debug, "cm odcds: on-demand discovery for cluster {} is already in progress", name);
       // We already began the discovery process for this cluster, nothing to do. If we got here,
